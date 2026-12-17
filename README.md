@@ -63,6 +63,10 @@ omarchy plugin remove tcballard.noop
 
 NOOP stores readings and preferences in `~/.local/state/noop-omarchy/`, or `$XDG_STATE_HOME/noop-omarchy/` if set.
 
+After updating, rebuild the helper and restart the shell as shown above. On startup the helper sets the NOOP directory to `0700` and existing readings, SQLite sidecars and snapshots to `0600`. It keeps your history in place. New snapshots replace the previous file atomically. If the helper cannot secure the directory or files, it stops before opening the database.
+
+These permissions restrict access by other local accounts. The data is unencrypted and remains accessible to programs running as your user.
+
 | File | Contents |
 | --- | --- |
 | `whoop.db` | SQLite history of live and synced samples |

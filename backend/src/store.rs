@@ -35,11 +35,12 @@ pub struct WhoopStore {
 }
 
 impl WhoopStore {
-    pub fn open(path: &Path) -> rusqlite::Result<Self> {
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let conn = Connection::open(path)?;
+    pub fn open(path: &Path) -> Result<Self, Box<dyn std::error::Error>> {
+        crate::private_state::prepare_database(path)?;
+        Ok(Self::from_connection(Connection::open(path)?)?)
+    }
+
+    fn from_connection(conn: Connection) -> rusqlite::Result<Self> {
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS samples (
                 unix INTEGER PRIMARY KEY,
@@ -311,7 +312,7 @@ mod tests {
 
     #[test]
     fn test_daily_analytics_honest_empty_vs_sleep() {
-        let mut store = WhoopStore::open(Path::new(":memory:")).unwrap();
+        let mut store = WhoopStore::from_connection(Connection::open_in_memory().unwrap()).unwrap();
         let now = chrono::Utc::now().timestamp();
         let short: Vec<SampleRow> = (0..120)
             .map(|i| SampleRow {

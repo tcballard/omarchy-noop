@@ -519,6 +519,8 @@ dependencies = [
  "chrono",
  "crc32fast",
  "futures",
+ "getrandom",
+ "libc",
  "rusqlite",
  "serde",
  "serde_json",
