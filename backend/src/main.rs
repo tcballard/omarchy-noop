@@ -49,10 +49,6 @@ fn popup_open_file() -> PathBuf {
     state_dir().join("popup.open")
 }
 
-fn pid_file() -> PathBuf {
-    state_dir().join("stream.pid")
-}
-
 fn is_low_power() -> bool {
     low_power_file().exists()
 }
@@ -139,19 +135,17 @@ fn fire_double_tap_action_async(action: &str) {
     }
 }
 
-fn claim_stream_pid() {
-    let _ = std::fs::create_dir_all(state_dir());
-    let my_pid = std::process::id();
-    if let Ok(text) = std::fs::read_to_string(pid_file()) {
-        if let Ok(old_pid) = text.trim().parse::<u32>() {
-            if old_pid > 1 && old_pid != my_pid {
-                let _ = std::process::Command::new("kill")
-                    .args(["-TERM", &old_pid.to_string()])
-                    .status();
-            }
-        }
-    }
-    let _ = std::fs::write(pid_file(), format!("{my_pid}\n"));
+// Keep the descriptor open for the lifetime of the stream. A stale PID
+// must never cause a new instance to signal an unrelated process.
+fn claim_stream(dir: &std::path::Path) -> std::io::Result<std::fs::File> {
+    std::fs::create_dir_all(dir)?;
+    let file = std::fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("stream.lock"))?;
+    file.try_lock()?;
+    Ok(file)
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -586,9 +580,17 @@ async fn write_cmd(ch: &Characteristic, data: &[u8], with_response: bool) -> blu
 }
 
 async fn run_stream(addr_arg: Option<String>, do_sync: bool, sync_only: bool) -> i32 {
-    if !sync_only {
-        claim_stream_pid();
-    }
+    let _stream_lock = if sync_only {
+        None
+    } else {
+        match claim_stream(&state_dir()) {
+            Ok(lock) => Some(lock),
+            Err(err) => {
+                eprintln!("cannot claim NOOP stream: {err}");
+                return 1;
+            }
+        }
+    };
     let Ok(store) = WhoopStore::open(&db_file()) else {
         eprintln!("failed to open SQLite store");
         return 1;

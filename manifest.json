@@ -4,6 +4,7 @@
   "name": "NOOP",
   "version": "0.1.0",
   "author": "tcballard",
+  "license": "MIT",
   "description": "Live WHOOP 4.0 heart rate, HRV, and battery stats over Bluetooth",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
