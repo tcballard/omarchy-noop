@@ -107,6 +107,7 @@ BarWidget {
 
   function barLabel() {
     var icon = isConnected ? "\u{F02D1}" : (isActiveStream ? "\u{F05F6}" : "\u{F02D5}")
+    if (root.vertical) return icon
     if (heartRate > 0 && isConnected && (!lowPowerMode || popupOpen)) {
       return icon + " " + Commons.I18n.formatNumber(heartRate)
     }
@@ -191,8 +192,7 @@ BarWidget {
     if (doubleTapAction === "popup") {
       root.popupOpen = !root.popupOpen
     } else if (doubleTapAction === "media") {
-      var mediaSvc = root.bar && root.bar.shell ? root.bar.shell.firstPartyServiceFor("omarchy.media") : null
-      if (mediaSvc && mediaSvc.runAction) mediaSvc.runAction("playPause", false)
+      if (!mediaProc.running) mediaProc.running = true
     }
   }
 
@@ -308,6 +308,11 @@ BarWidget {
         root.connectionStatus = "disconnected"
       }
     }
+  }
+
+  Process {
+    id: mediaProc
+    command: ["omarchy-shell", "media", "playPause"]
   }
 
   Process {

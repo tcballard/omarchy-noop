@@ -12,7 +12,7 @@ Double-tap your strap to open a live heart rate chart and check your strain, rec
 
 ## Installation
 
-Enable Bluetooth through BlueZ. To build NOOP, you’ll need Git, Rust with Cargo, GCC, `pkg-config` and the D-Bus development files (`dbus` on Arch).
+Enable Bluetooth through BlueZ. To build NOOP, you’ll need Git, Rust 1.89 or newer with Cargo, GCC, `pkg-config` and the D-Bus development files (`dbus` on Arch).
 
 Confirm the install, then choose **No** when Omarchy asks to enable the plugin. The next two commands build the Bluetooth helper and enable the widget on the right of the bar.
 
@@ -34,10 +34,12 @@ omarchy plugin add https://github.com/tcballard/omarchy-noop.git &&
 
 | Control | What it does |
 | --- | --- |
-| Heart in the bar | Click to open the dashboard. Right-click to connect or disconnect. |
+| Heart in the bar | Click to open the dashboard. Right-click to connect or disconnect. Vertical bars show just the icon. |
 | **Double-tap strap** | Click the row to cycle through Open / Close NOOP, Do Not Disturb, Mute Mic, Play / Pause, Night Light, Lock Screen and Off. |
 | Battery percentage | Toggle low-power mode. Live heart rate pauses when the dashboard closes. Battery updates and double-taps still work. |
 | **Buzz Strap** | Vibrate the connected strap to help you find it. |
+
+Play / Pause uses the Omarchy shell command `omarchy-shell media playPause`.
 
 The dashboard shows heart rate, heart rate variability (HRV), wrist contact and battery level. NOOP calculates its own estimates of strain, recovery, sleep and stress from your readings. These may differ from the WHOOP app. Until there’s enough overnight data to estimate sleep, the third ring shows heart rate.
 
@@ -67,8 +69,13 @@ NOOP stores readings and preferences in `~/.local/state/noop-omarchy/`, or `$XDG
 | `state.json` | Latest readings and connection state |
 | `double_tap_action.txt` | Selected strap gesture |
 | `low_power.enabled` | Present when low-power mode is on |
+| `stream.lock` | Limits NOOP to one active live stream per state directory. The lock releases when the helper exits. |
 
 The Rust build cache lives in `~/.cache/omarchy-noop-target/` by default. Keep the database and state file private when [reporting a problem](https://github.com/tcballard/omarchy-noop/issues).
+
+## Development
+
+Run `./tests/run` with Cargo, Bash, `flock` and `timeout`. The checks use temporary settings and require no strap.
 
 ## Attribution & disclaimer
 

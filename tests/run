@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-noop-target}"
+cargo test --locked --manifest-path backend/Cargo.toml
+cargo build --locked --manifest-path backend/Cargo.toml
+
+# Check contention without starting Bluetooth discovery or using real user data.
+XDG_STATE_HOME=$(mktemp -d)
+export XDG_STATE_HOME
+export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$XDG_STATE_HOME/no-system-bus"
+trap 'rm -rf -- "$XDG_STATE_HOME"' EXIT
+mkdir "$XDG_STATE_HOME/noop-omarchy"
+helper="$CARGO_TARGET_DIR/debug/noop-whoop"
+"$helper" gesture media
+[[ $("$helper" gesture) == media ]]
+exec 9>"$XDG_STATE_HOME/noop-omarchy/stream.lock"
+flock -n 9
+if timeout 5 "$helper" stream 9>&- 2>"$XDG_STATE_HOME/log"; then
+  echo "A second stream unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -q 'cannot claim NOOP stream' "$XDG_STATE_HOME/log"
