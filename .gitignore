@@ -1,0 +1,8 @@
+/noop-whoop
+/noop-whoop.new
+/backend/target/
+*.db
+*.db-shm
+*.db-wal
+__pycache__/
+.DS_Store
