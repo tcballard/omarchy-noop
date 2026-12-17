@@ -1,54 +1,81 @@
-# NOOP for Omarchy (`tcballard.noop`)
+<h1 align="center">NOOP</h1>
 
-A native **Rust + QML** Omarchy shell bar widget & dashboard that connects directly to a **WHOOP 4.0** strap over Bluetooth Low Energy (BlueZ) — **no subscription, no cloud, no WHOOP account required**.
+<p align="center">Your WHOOP 4.0 heart rate, live in the Omarchy bar.</p>
 
-<!-- Drop screenshots into images/ and uncomment:
-![NOOP Omarchy Popup](images/popup.png)
-![NOOP Bar Widget](images/bar.png)
--->
+<p align="center"><a href="https://github.com/tcballard/omarchy-badges"><img alt="Built for Omarchy: Plugin" height="20" src="https://raw.githubusercontent.com/tcballard/omarchy-badges/75975e5b5bf75e7ede3764bcd2950046f7abfe2c/badges/v1/omarchy-plugin.svg"></a></p>
 
-## Features
+Double-tap your strap to open a live heart rate chart and check your strain, recovery and sleep. NOOP connects directly over Bluetooth Low Energy and keeps your history on your computer. You don’t need a WHOOP account, subscription or cloud connection.
 
-- **Direct WHOOP 4.0 BLE (Rust / `bluer`):** Talks directly to your strap's GATT service (`61080001-...`) with CRC8/CRC32 binary framing, automatic bonding, and a 3-second disconnect/reconnect watchdog.
-- **WHOOP-Style Dark Dashboard:** Three animated circular rings (**Strain**, **Recovery**, **Sleep / Live HR**), **Health Monitor** & **Stress Monitor** cards, and a live scrolling **Heart Rate** waveform chart.
-- **Local SQLite History (`whoop.db`):** Drains buffered historical records off the strap on connect with persist-before-ACK durability, syncs the strap RTC, and computes daily HR-zone Strain, overnight Sleep, and overnight Recovery locally.
-- **Hardware `DOUBLE_TAP` Gesture:** Double-tap the top of your WHOOP 4.0 strap to **Open / Close NOOP**, **Toggle Do Not Disturb**, **Mute Mic**, **Play / Pause Media**, **Toggle Night Light**, or **Lock Screen** — configurable right inside the popup.
-- **Low-Power Mode (Click Battery Pill):** Keeps `DOUBLE_TAP` and battery events active 24/7 while only enabling 1 Hz live HR streaming when the popup is open.
-- **Find My Strap:** Built-in **Buzz Strap** haptic command (`CMD 79`).
-- **Tiny Footprint:** Single native Rust binary (~0.1% CPU, ~9 MB RAM), designed to fit both desktop monitors and compact screens (e.g., Omarchy on iPhone 6 via OrchardLinux).
+**[Install on Omarchy Quattro](#installation)** · [Pair your strap](#pairing-your-whoop-40) · [Change the double-tap action](#features)
+
+![NOOP on Omarchy showing 71 bpm in the bar, the live heart rate chart and the strain, recovery and sleep rings](preview.png)
 
 ## Installation
 
-### 1. Add the plugin to Omarchy
+Enable Bluetooth through BlueZ. To build NOOP, you’ll need Git, Rust with Cargo, GCC, `pkg-config` and the D-Bus development files (`dbus` on Arch).
+
+Confirm the install, then choose **No** when Omarchy asks to enable the plugin. The next two commands build the Bluetooth helper and enable the widget on the right of the bar.
 
 ```bash
-omarchy plugin add https://github.com/tcballard/omarchy-noop --enable
+omarchy plugin add https://github.com/tcballard/omarchy-noop.git &&
+  ~/.config/omarchy/plugins/tcballard.noop/build.sh &&
+  omarchy plugin enable tcballard.noop --section right
 ```
 
-### 2. Build the Rust BLE backend
+## Pairing your WHOOP 4.0
 
-Requires `cargo`, `gcc`, `pkg-config`, and `dbus` (`libdbus`):
+1. Close the WHOOP app on your phone. If the phone keeps reconnecting, forget the strap in its Bluetooth settings.
+2. Put the strap in pairing mode. Look for the pulsing blue LED on the side.
+3. NOOP scans automatically. If it’s offline, click the heart in the bar and select **Connect**.
+
+**SYNCING** means NOOP is copying stored readings from the strap. Once you see **LIVE**, double-tap the top of the strap to open or close the dashboard.
+
+## Features
+
+| Control | What it does |
+| --- | --- |
+| Heart in the bar | Click to open the dashboard. Right-click to connect or disconnect. |
+| **Double-tap strap** | Click the row to cycle through Open / Close NOOP, Do Not Disturb, Mute Mic, Play / Pause, Night Light, Lock Screen and Off. |
+| Battery percentage | Toggle low-power mode. Live heart rate pauses when the dashboard closes. Battery updates and double-taps still work. |
+| **Buzz Strap** | Vibrate the connected strap to help you find it. |
+
+The dashboard shows heart rate, heart rate variability (HRV), wrist contact and battery level. NOOP calculates its own estimates of strain, recovery, sleep and stress from your readings. These may differ from the WHOOP app. Until there’s enough overnight data to estimate sleep, the third ring shows heart rate.
+
+## Update and remove
+
+For a Git install, update the plugin, rebuild the helper and restart the shell to load the new binary.
 
 ```bash
-~/.config/omarchy/plugins/tcballard.noop/build.sh
-omarchy bar put tcballard.noop --section right
-omarchy-restart-shell
+omarchy plugin update tcballard.noop &&
+  ~/.config/omarchy/plugins/tcballard.noop/build.sh &&
+  omarchy-restart-shell
 ```
 
-## Pairing Your WHOOP 4.0
+Removing the widget and its helper leaves your history and preferences on disk.
 
-1. Force-close the official WHOOP app and **Forget / Unpair** the strap in your phone's Bluetooth settings.
-2. Put your WHOOP 4.0 into pairing mode (side LED pulsing blue).
-3. The plugin auto-connects on startup — or click the **♡** icon in your bar and press **Connect**.
+```bash
+omarchy plugin remove tcballard.noop
+```
 
-## Data Storage
+## Data storage
 
-All biometric history and state stay strictly local on your machine:
-- `~/.local/state/noop-omarchy/whoop.db` — SQLite biometric history
-- `~/.local/state/noop-omarchy/state.json` — Latest metrics snapshot
+NOOP stores readings and preferences in `~/.local/state/noop-omarchy/`, or `$XDG_STATE_HOME/noop-omarchy/` if set.
 
-## Attribution & Disclaimer
+| File | Contents |
+| --- | --- |
+| `whoop.db` | SQLite history of live and synced samples |
+| `state.json` | Latest readings and connection state |
+| `double_tap_action.txt` | Selected strap gesture |
+| `low_power.enabled` | Present when low-power mode is on |
 
-WHOOP 4.0 BLE framing, GATT UUIDs, and command/event definitions follow the reverse-engineering documentation in [ryanbr/noop](https://github.com/ryanbr/noop).
+The Rust build cache lives in `~/.cache/omarchy-noop-target/` by default. Keep the database and state file private when [reporting a problem](https://github.com/tcballard/omarchy-noop/issues).
 
-This is an independent, unofficial interoperability project and is not affiliated with or endorsed by WHOOP, Inc.
+## Attribution & disclaimer
+
+The [QML widget](BarWidget.qml) starts a [Rust helper](backend/src/main.rs) that uses BlueZ through `bluer`. Its [WHOOP 4.0 protocol implementation](backend/src/protocol.rs) follows the Bluetooth framing, GATT identifiers and command documentation in [ryanbr/noop](https://github.com/ryanbr/noop).
+
+NOOP for Omarchy is an independent project. WHOOP, Inc. does not endorse it and has no affiliation with it.
+
+## Licence
+
+[MIT](LICENSE)
