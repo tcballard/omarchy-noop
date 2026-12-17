@@ -1,8 +1,10 @@
+mod private_state;
 mod protocol;
 mod store;
 
 use std::collections::VecDeque;
 use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -25,7 +27,10 @@ fn state_dir() -> PathBuf {
             return PathBuf::from(xdg).join("noop-omarchy");
         }
     }
-    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
+    let Some(home) = std::env::var_os("HOME").filter(|home| !home.is_empty()) else {
+        eprintln!("NOOP requires XDG_STATE_HOME or HOME");
+        std::process::exit(1);
+    };
     PathBuf::from(home).join(".local/state/noop-omarchy")
 }
 
@@ -58,13 +63,16 @@ fn is_popup_open() -> bool {
 }
 
 fn set_flag_file(path: PathBuf, on: bool) -> i32 {
-    let _ = std::fs::create_dir_all(state_dir());
-    if on {
-        let _ = std::fs::write(path, "1\n");
+    let result = if on {
+        private_state::replace(&path, b"1\n")
     } else {
-        let _ = std::fs::remove_file(path);
+        std::fs::remove_file(path)
+    };
+    match result {
+        Ok(()) => 0,
+        Err(err) if !on && err.kind() == std::io::ErrorKind::NotFound => 0,
+        Err(_) => 1,
     }
-    0
 }
 
 fn now_unix() -> i64 {
@@ -95,9 +103,7 @@ fn set_double_tap_action(action: &str) -> i32 {
     ) {
         return 1;
     }
-    let _ = std::fs::create_dir_all(state_dir());
-    let _ = std::fs::write(gesture_file(), format!("{v}\n"));
-    0
+    i32::from(private_state::replace(&gesture_file(), format!("{v}\n").as_bytes()).is_err())
 }
 
 fn fire_double_tap_action_async(action: &str) {
@@ -138,11 +144,12 @@ fn fire_double_tap_action_async(action: &str) {
 // Keep the descriptor open for the lifetime of the stream. A stale PID
 // must never cause a new instance to signal an unrelated process.
 fn claim_stream(dir: &std::path::Path) -> std::io::Result<std::fs::File> {
-    std::fs::create_dir_all(dir)?;
     let file = std::fs::File::options()
         .create(true)
         .truncate(false)
         .write(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
         .open(dir.join("stream.lock"))?;
     file.try_lock()?;
     Ok(file)
@@ -479,11 +486,9 @@ impl SessionMetrics {
             let _ = writeln!(out, "{line}");
             let _ = out.flush();
             if force_persist || self.last_state_save.elapsed() >= Duration::from_secs(5) {
-                self.last_state_save = Instant::now();
-                let _ = std::fs::create_dir_all(state_dir());
-                let tmp = state_file().with_extension("tmp");
-                if std::fs::write(&tmp, &line).is_ok() {
-                    let _ = std::fs::rename(&tmp, state_file());
+                match private_state::replace(&state_file(), line.as_bytes()) {
+                    Ok(()) => self.last_state_save = Instant::now(),
+                    Err(err) => eprintln!("cannot save NOOP snapshot: {err}"),
                 }
             }
         }
@@ -1019,6 +1024,11 @@ async fn main() {
             }
             _ => i += 1,
         }
+    }
+
+    if let Err(err) = private_state::prepare(&state_dir()) {
+        eprintln!("cannot secure NOOP state: {err}");
+        std::process::exit(1);
     }
 
     let code = match cmd {
